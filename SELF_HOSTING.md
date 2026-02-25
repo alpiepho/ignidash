@@ -136,6 +136,16 @@ Configure your reverse proxy to forward requests to the local ports:
 
 See [Optional Environment Variables](./README.md#optional-environment-variables) for Google OAuth, Stripe, AI features, and more.
 
+| Variable            | Description                                                              |
+| ------------------- | ------------------------------------------------------------------------ |
+| `AI_PROVIDER`       | `openai-compatible` (Ollama, LM Studio, etc.) or `azure` (default)       |
+| `AI_BASE_URL`       | Base URL of the OpenAI-compatible endpoint (e.g. `http://host:11434/v1`) |
+| `AI_API_KEY`        | API key — use any non-empty string for providers that don't require one  |
+| `AI_CHAT_MODEL`     | Model name for AI chat (e.g. `gpt-oss:20b`)                              |
+| `AI_INSIGHTS_MODEL` | Model name for AI insights generation (e.g. `gpt-oss:20b`)               |
+| `OPENAI_API_KEY`    | Azure OpenAI resource key (only needed when `AI_PROVIDER=azure`)         |
+| `OPENAI_ENDPOINT`   | Azure OpenAI resource endpoint (only needed when `AI_PROVIDER=azure`)    |
+
 ## Troubleshooting
 
 ### "Failed to decrypt private key" error
@@ -186,6 +196,82 @@ Re-sync with:
 
 ```bash
 npm run selfhost -- --sync-only
+```
+
+## Local AI (Ollama)
+
+Ignidash supports any OpenAI-compatible AI endpoint, including a local [Ollama](https://ollama.com/) instance running on another machine on your network. This keeps all AI data fully local with no cloud dependency.
+
+### 1. Install and expose Ollama
+
+On the machine running Ollama, allow connections from other hosts:
+
+```bash
+# One-off
+OLLAMA_HOST=0.0.0.0 ollama serve
+
+# Permanent (systemd)
+# Add to /etc/systemd/system/ollama.service under [Service]:
+# Environment="OLLAMA_HOST=0.0.0.0"
+```
+
+Pull your model:
+
+```bash
+ollama pull gpt-oss:20b
+```
+
+### 2. Configure `.env.local`
+
+```dotenv
+AI_PROVIDER=openai-compatible
+AI_BASE_URL=http://192.168.1.50:11434/v1   # replace with your Ollama machine's IP
+AI_API_KEY=ollama                           # any non-empty string
+AI_CHAT_MODEL=gpt-oss:20b
+AI_INSIGHTS_MODEL=gpt-oss:20b
+```
+
+If Ollama is on the **same machine** as Docker:
+
+- macOS / Windows: `http://host.docker.internal:11434/v1`
+- Linux: `http://172.17.0.1:11434/v1`
+
+### 3. Sync and deploy
+
+```bash
+npm run selfhost -- --sync-only
+```
+
+This pushes the new variables to the Convex backend. No container restart needed — Convex functions reload automatically.
+
+### How source code changes apply
+
+Ignidash has two independently deployed layers:
+
+| Layer                                     | Location  | How changes deploy                                                                                                                         |
+| ----------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Convex functions** (AI, DB, auth logic) | `convex/` | `npx convex deploy` — runs automatically in `npm run selfhost` and `--sync-only`. Changes take effect immediately without touching Docker. |
+| **Next.js app** (UI, pages)               | `src/`    | Requires building a local Docker image (see below).                                                                                        |
+
+All AI provider changes (`convex/use_openai.ts`, env vars) are in the Convex layer and deploy without a Docker rebuild.
+
+### Building a local Docker image
+
+If you've modified files in `src/` and want those changes in your self-hosted deployment, build a local image instead of pulling from the registry:
+
+```bash
+# Build the local image
+npm run docker:build
+
+# Update docker-compose.yml to use the local build instead of the registry image.
+# In docker-compose.yml, replace the app service's image line:
+#   image: ghcr.io/schelskedevco/ignidash:stable
+# with a build context:
+#   build: .
+
+# Then restart
+npm run docker:down && npm run docker:up
+npm run selfhost -- --sync-only   # re-sync env vars after restart
 ```
 
 ## Convex Self-Hosting Documentation

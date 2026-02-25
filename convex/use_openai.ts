@@ -1,33 +1,62 @@
 'use node';
 
 import { ConvexError } from 'convex/values';
-import { AzureOpenAI } from 'openai';
+import { OpenAI, AzureOpenAI } from 'openai';
 import { internalAction } from './_generated/server';
 import type { Id, Doc } from './_generated/dataModel';
 import { internal } from './_generated/api';
 
 import type { SubscriptionType } from './utils/ai_utils';
 
-let openaiChat: AzureOpenAI | null = null;
-let openaiInsights: AzureOpenAI | null = null;
+// ── Provider factory ─────────────────────────────────────────────────────────
+//
+// Returns an OpenAI-compatible client and the resolved model names.
+// Azure uses AzureOpenAI (subclass of OpenAI).
+// Every other provider (Ollama, LM Studio, OpenRouter, etc.) uses the base
+// OpenAI class with a custom baseURL — they all speak the OpenAI REST API.
 
-const apiKey = process.env.OPENAI_API_KEY;
-const endpoint = process.env.OPENAI_ENDPOINT;
-if (apiKey && endpoint) {
-  openaiChat = new AzureOpenAI({
-    endpoint,
-    apiKey,
-    deployment: 'gpt-5.2-chat',
-    apiVersion: '2024-04-01-preview',
-  });
+function createClients(): {
+  chatClient: OpenAI | null;
+  insightsClient: OpenAI | null;
+  chatModel: string;
+  insightsModel: string;
+} {
+  const provider = process.env.AI_PROVIDER ?? 'azure';
+  const chatModel = process.env.AI_CHAT_MODEL ?? 'gpt-5.2-chat';
+  const insightsModel = process.env.AI_INSIGHTS_MODEL ?? 'gpt-5.2';
 
-  openaiInsights = new AzureOpenAI({
-    endpoint,
-    apiKey,
-    deployment: 'gpt-5.2',
-    apiVersion: '2024-12-01-preview',
-  });
+  if (provider === 'azure') {
+    const apiKey = process.env.OPENAI_API_KEY;
+    const endpoint = process.env.OPENAI_ENDPOINT;
+    if (!apiKey || !endpoint) return { chatClient: null, insightsClient: null, chatModel, insightsModel };
+
+    const chatClient = new AzureOpenAI({
+      endpoint,
+      apiKey,
+      deployment: chatModel,
+      apiVersion: '2024-04-01-preview',
+    });
+    const insightsClient = new AzureOpenAI({
+      endpoint,
+      apiKey,
+      deployment: insightsModel,
+      apiVersion: '2024-12-01-preview',
+    });
+    return { chatClient, insightsClient, chatModel, insightsModel };
+  }
+
+  // openai-compatible: Ollama, LM Studio, OpenRouter, standard OpenAI, vLLM, etc.
+  const baseURL = process.env.AI_BASE_URL;
+  const apiKey = process.env.AI_API_KEY ?? 'dummy'; // Ollama ignores this; OpenAI requires it
+  if (!baseURL) return { chatClient: null, insightsClient: null, chatModel, insightsModel };
+
+  const client = new OpenAI({ baseURL, apiKey });
+  return { chatClient: client, insightsClient: client, chatModel, insightsModel };
 }
+
+const { chatClient, insightsClient, chatModel, insightsModel } = createClients();
+
+// ── streamChat ────────────────────────────────────────────────────────────────
 
 type StreamChatParams = {
   userId: string;
@@ -43,10 +72,9 @@ export const streamChat = internalAction({
     ctx,
     { userId, messages, assistantMessageId, systemPrompt, subscriptionStartTime, subscriptionType }: StreamChatParams
   ) => {
-    if (!openaiChat) {
-      const errorMessage = 'The required Azure OpenAI environment variables (OPENAI_API_KEY, OPENAI_ENDPOINT) are not set.';
+    if (!chatClient) {
+      const errorMessage = 'AI is not configured. Set AI_PROVIDER and the required credentials in your environment variables.';
       console.error(errorMessage);
-
       await ctx.runMutation(internal.messages.setBody, { messageId: assistantMessageId, body: errorMessage, isLoading: false });
       throw new ConvexError(errorMessage);
     }
@@ -54,8 +82,8 @@ export const streamChat = internalAction({
     const hasBody = (msg: Doc<'messages'>): msg is Doc<'messages'> & { body: string } => msg.body !== undefined;
 
     try {
-      const stream = await openaiChat.chat.completions.create({
-        model: 'gpt-5.2-chat',
+      const stream = await chatClient.chat.completions.create({
+        model: chatModel,
         messages: [
           { role: 'system', content: systemPrompt },
           ...messages.filter(hasBody).map((msg) => ({ role: msg.author, content: msg.body })),
@@ -72,6 +100,7 @@ export const streamChat = internalAction({
         if (part.choices.length > 0) {
           const choice = part.choices[0];
 
+          // content_filter is Azure-specific; other providers will never send this
           if (choice.finish_reason === 'content_filter') {
             body += '\n\n**[Response was cut short by content filter]**';
           }
@@ -86,6 +115,7 @@ export const streamChat = internalAction({
           }
         }
 
+        // part.usage may be null for providers that don't support stream_options.include_usage
         if (part.usage) {
           await ctx.runMutation(internal.messages.setUsage, {
             messageId: assistantMessageId,
@@ -101,20 +131,21 @@ export const streamChat = internalAction({
 
       await ctx.runMutation(internal.messages.setBody, { messageId: assistantMessageId, body, isLoading: false });
     } catch (error) {
-      if (error instanceof AzureOpenAI.APIError) {
+      // OpenAI.APIError is the base class for both OpenAI and AzureOpenAI errors
+      if (error instanceof OpenAI.APIError) {
         console.error(error);
-
         const body = `An unexpected error occurred: ${error.message}.`;
         await ctx.runMutation(internal.messages.setBody, { messageId: assistantMessageId, body, isLoading: false });
       } else {
         const body = 'An unexpected error occurred. Please try again later.';
         await ctx.runMutation(internal.messages.setBody, { messageId: assistantMessageId, body, isLoading: false });
-
         throw error;
       }
     }
   },
 });
+
+// ── streamInsights ────────────────────────────────────────────────────────────
 
 type StreamInsightsParams = {
   userId: string;
@@ -126,17 +157,16 @@ type StreamInsightsParams = {
 
 export const streamInsights = internalAction({
   handler: async (ctx, { userId, insightId, systemPrompt, subscriptionStartTime, subscriptionType }: StreamInsightsParams) => {
-    if (!openaiInsights) {
-      const errorMessage = 'The required Azure OpenAI environment variables (OPENAI_API_KEY, OPENAI_ENDPOINT) are not set.';
+    if (!insightsClient) {
+      const errorMessage = 'AI is not configured. Set AI_PROVIDER and the required credentials in your environment variables.';
       console.error(errorMessage);
-
       await ctx.runMutation(internal.insights.setContent, { insightId, content: errorMessage, isLoading: false });
       throw new ConvexError(errorMessage);
     }
 
     try {
-      const stream = await openaiInsights.chat.completions.create({
-        model: 'gpt-5.2',
+      const stream = await insightsClient.chat.completions.create({
+        model: insightsModel,
         messages: [{ role: 'system', content: systemPrompt }],
         stream: true,
         stream_options: { include_usage: true },
@@ -150,6 +180,7 @@ export const streamInsights = internalAction({
         if (part.choices.length > 0) {
           const choice = part.choices[0];
 
+          // content_filter is Azure-specific; other providers will never send this
           if (choice.finish_reason === 'content_filter') {
             content += '\n\n**[Response was cut short by content filter]**';
           }
@@ -164,6 +195,7 @@ export const streamInsights = internalAction({
           }
         }
 
+        // part.usage may be null for providers that don't support stream_options.include_usage
         if (part.usage) {
           await ctx.runMutation(internal.insights.setUsage, {
             insightId,
@@ -179,15 +211,13 @@ export const streamInsights = internalAction({
 
       await ctx.runMutation(internal.insights.setContent, { insightId, content, isLoading: false });
     } catch (error) {
-      if (error instanceof AzureOpenAI.APIError) {
+      if (error instanceof OpenAI.APIError) {
         console.error(error);
-
         const content = `An unexpected error occurred: ${error.message}.`;
         await ctx.runMutation(internal.insights.setContent, { insightId, content, isLoading: false });
       } else {
         const content = 'An unexpected error occurred. Please try again later.';
         await ctx.runMutation(internal.insights.setContent, { insightId, content, isLoading: false });
-
         throw error;
       }
     }
