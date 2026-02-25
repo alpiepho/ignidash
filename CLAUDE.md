@@ -20,7 +20,21 @@ npm run lint:fix         # Run ESLint with auto-fix
 npm run typecheck        # TypeScript type checking without output
 npm run format           # Format all files with Prettier
 npm run test             # Run Vitest tests
+npm run test -- taxes    # Run tests matching a filename pattern
+npx vitest run src/lib/calc/taxes.test.ts  # Run a single test file
 npm run create-demo      # Generate demo data from inputs JSON
+```
+
+### Self-Hosting / Docker
+
+```bash
+npm run docker:build     # Build Docker image
+npm run docker:up        # Start Docker containers
+npm run docker:down      # Stop Docker containers
+npm run docker:logs      # View container logs
+npm run selfhost         # Self-host setup
+npm run selfhost:convex-deploy  # Deploy Convex for self-hosting
+npm run selfhost:convex-dev     # Convex dev for self-hosting
 ```
 
 ### Working with Convex
@@ -78,7 +92,7 @@ src/
 │   ├── layout/            # Layout components (sidebar, navbar, main-area)
 │   ├── catalyst/          # Catalyst design system components
 │   └── providers/         # React context providers
-├── hooks/                 # Custom React hooks (18 hooks)
+├── hooks/                 # Custom React hooks (~25 hooks)
 ├── lib/
 │   ├── auth-server.ts     # Better-Auth server config
 │   ├── auth-client.ts     # Better-Auth client setup
@@ -108,6 +122,13 @@ convex/
 ├── conversations.ts       # AI chat conversations
 ├── messages.ts            # Chat messages with AI
 ├── insights.ts            # AI insights generation
+├── account.ts             # Account entity mutations
+├── debt.ts                # Debt entity mutations
+├── income.ts              # Income entity mutations
+├── expense.ts             # Expense entity mutations
+├── contribution_rule.ts   # Contribution rule entity mutations
+├── crons.ts               # Scheduled tasks
+├── migrations.ts          # Database migrations
 ├── betterAuth/            # Better-Auth integration
 ├── validators/            # Convex validators (mirror Zod schemas)
 └── templates/             # Default plan templates
@@ -254,7 +275,7 @@ The app uses parallel validation layers:
 
 ### Custom Hooks Pattern
 
-The app has 18 custom hooks in `src/hooks/`:
+The app has ~25 custom hooks in `src/hooks/`:
 
 **Data fetching:**
 
