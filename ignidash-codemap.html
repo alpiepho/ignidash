@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ignidash — Code Map</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0a0e1a;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+header {
+  padding: 10px 16px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  background: #0d1424;
+}
+header h1 { font-size: 15px; font-weight: 700; color: #f1f5f9; letter-spacing: -0.01em; }
+header .badge {
+  font-size: 10px;
+  background: #1e3a5f;
+  color: #93c5fd;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+header .hint { margin-left: auto; font-size: 11px; color: #475569; }
+.main { display: flex; flex: 1; min-height: 0; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  border-right: 1px solid #1e293b;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: #0d1424;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+.sidebar-section h3 {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #475569;
+  margin-bottom: 8px;
+}
+.preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.preset-btn {
+  background: #1e293b;
+  border: 1px solid #2d3f55;
+  color: #64748b;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+.preset-btn:hover { background: #253349; color: #cbd5e1; border-color: #3d5470; }
+.preset-btn.active { background: #1d4ed8; color: #fff; border-color: #2563eb; }
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  cursor: pointer;
+  user-select: none;
+}
+.layer-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+.layer-label { font-size: 11px; color: #94a3b8; }
+.layer-item input { accent-color: #3b82f6; width: 12px; height: 12px; cursor: pointer; }
+.flow-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  cursor: pointer;
+  user-select: none;
+}
+.flow-line { width: 22px; height: 0; flex-shrink: 0; }
+.flow-label { font-size: 11px; color: #94a3b8; }
+.flow-item input { accent-color: #3b82f6; width: 12px; height: 12px; cursor: pointer; }
+.comment-list { display: flex; flex-direction: column; gap: 6px; }
+.comment-item {
+  background: #1a2540;
+  border: 1px solid #253349;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 11px;
+  position: relative;
+}
+.comment-node { color: #60a5fa; font-weight: 600; margin-bottom: 3px; padding-right: 18px; }
+.comment-text { color: #64748b; line-height: 1.4; }
+.delete-btn {
+  position: absolute;
+  top: 6px; right: 6px;
+  background: none;
+  border: none;
+  color: #475569;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  line-height: 1;
+}
+.delete-btn:hover { color: #ef4444; background: #1e293b; }
+.empty-hint { font-size: 11px; color: #334155; font-style: italic; }
+
+/* ── Canvas ── */
+.canvas-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 40%, #0f1a2e 0%, #0a0e1a 70%);
+}
+#diagram { width: 100%; height: 100%; cursor: grab; display: block; }
+#diagram:active { cursor: grabbing; }
+.zoom-controls {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+.zoom-btn {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #64748b;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: all 0.1s;
+}
+.zoom-btn:hover { background: #253349; color: #e2e8f0; }
+.minilegend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: rgba(13, 20, 36, 0.92);
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 10px;
+  color: #475569;
+  pointer-events: none;
+}
+.minilegend div { margin-bottom: 2px; display: flex; align-items: center; gap: 5px; }
+.minilegend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+/* ── Prompt bar ── */
+.prompt-bar {
+  border-top: 1px solid #1e293b;
+  padding: 10px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  flex-shrink: 0;
+  background: #0d1424;
+}
+#prompt-out {
+  flex: 1;
+  background: #0a0e1a;
+  border: 1px solid #1e293b;
+  color: #64748b;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  resize: none;
+  height: 60px;
+  line-height: 1.5;
+}
+#copy-btn {
+  background: #1d4ed8;
+  border: none;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+#copy-btn:hover { background: #2563eb; }
+#copy-btn.copied { background: #059669; }
+
+/* ── Modal ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: #1a2540;
+  border: 1px solid #253349;
+  border-radius: 12px;
+  padding: 20px;
+  width: 420px;
+  max-width: 90vw;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+.modal-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.modal-icon {
+  width: 32px; height: 32px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.modal-title-wrap h3 { font-size: 14px; color: #f1f5f9; margin-bottom: 3px; }
+.modal-sub { font-size: 10px; color: #475569; font-family: monospace; }
+.modal-detail {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.5;
+  background: #0f172a;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+.modal textarea {
+  width: 100%;
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  resize: vertical;
+  height: 72px;
+  font-family: system-ui;
+  outline: none;
+}
+.modal textarea:focus { border-color: #3b82f6; }
+.modal-hint { font-size: 10px; color: #334155; margin-top: 5px; }
+.modal-btns { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.modal-btns button {
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+}
+.btn-cancel { background: #253349; color: #64748b; }
+.btn-cancel:hover { color: #94a3b8; }
+.btn-save { background: #1d4ed8; color: #fff; }
+.btn-save:hover { background: #2563eb; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ignidash</h1>
+  <span class="badge">Architecture Map</span>
+  <span style="font-size:11px;color:#334155">Next.js 16 · Convex · React 19</span>
+  <span class="hint">Click any node to add a comment → copy prompt</span>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>View Presets</h3>
+      <div class="preset-grid">
+        <button class="preset-btn active" id="preset-full"       onclick="applyPreset('full',this)">Full System</button>
+        <button class="preset-btn"        id="preset-frontend"   onclick="applyPreset('frontend',this)">Frontend</button>
+        <button class="preset-btn"        id="preset-simulation" onclick="applyPreset('simulation',this)">Sim Flow</button>
+        <button class="preset-btn"        id="preset-ai"         onclick="applyPreset('ai',this)">AI / Chat</button>
+        <button class="preset-btn"        id="preset-auth"       onclick="applyPreset('auth',this)">Auth Flow</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Layers</h3>
+      <div id="layer-controls"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Connections</h3>
+      <div id="flow-controls"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Comments (<span id="comment-count">0</span>)</h3>
+      <div class="comment-list" id="comment-list">
+        <div class="empty-hint">Click a node to add feedback</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="canvas-area">
+    <svg id="diagram" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blue"   markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#3b82f6"/></marker>
+        <marker id="arr-violet" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#8b5cf6"/></marker>
+        <marker id="arr-green"  markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#10b981"/></marker>
+        <marker id="arr-gray"   markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#475569"/></marker>
+        <marker id="arr-amber"  markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#f59e0b"/></marker>
+      </defs>
+      <g id="canvas-group"></g>
+    </svg>
+
+    <div class="zoom-controls">
+      <button class="zoom-btn" onclick="doZoom(1.2)" title="Zoom in">+</button>
+      <button class="zoom-btn" onclick="doZoom(0.83)" title="Zoom out">−</button>
+      <button class="zoom-btn" onclick="resetView()" title="Reset view" style="font-size:12px">⊙</button>
+    </div>
+
+    <div class="minilegend" id="minilegend"></div>
+  </div>
+</div>
+
+<div class="prompt-bar">
+  <textarea id="prompt-out" readonly placeholder="Select a preset or click nodes to build your prompt…"></textarea>
+  <button id="copy-btn" onclick="copyPrompt()">Copy Prompt</button>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon" id="modal-icon"></div>
+      <div class="modal-title-wrap">
+        <h3 id="modal-title"></h3>
+        <div class="modal-sub" id="modal-sub"></div>
+      </div>
+    </div>
+    <div class="modal-detail" id="modal-detail"></div>
+    <textarea id="modal-input" placeholder="Add a note, question, or request about this component…"></textarea>
+    <div class="modal-hint">Ctrl+Enter to save · Esc to close</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveComment()">Save Comment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────────────────────────
+
+const LAYERS = {
+  frontend:   { label: 'Frontend / Pages',     color: '#0f2044', text: '#93c5fd', border: '#2563eb' },
+  components: { label: 'Components & Hooks',   color: '#0c2340', text: '#7dd3fc', border: '#0284c7' },
+  schemas:    { label: 'Schemas / Validation', color: '#1e0640', text: '#d8b4fe', border: '#9333ea' },
+  calc:       { label: 'Calc Engine',          color: '#2c0a00', text: '#fed7aa', border: '#ea580c' },
+  workers:    { label: 'Web Workers',          color: '#271900', text: '#fde68a', border: '#d97706' },
+  convex:     { label: 'Convex Backend',       color: '#1a0840', text: '#e9d5ff', border: '#7c3aed' },
+  external:   { label: 'External Services',    color: '#022c1a', text: '#6ee7b7', border: '#059669' },
+  db:         { label: 'Database',             color: '#012624', text: '#99f6e4', border: '#0d9488' },
+};
+
+const FLOW_TYPES = {
+  'data-flow':  { label: 'Data Flow',    color: '#3b82f6', dash: '',    marker: 'arr-blue'   },
+  'mutation':   { label: 'DB Mutation',  color: '#8b5cf6', dash: '5,3', marker: 'arr-violet' },
+  'api-call':   { label: 'API Call',     color: '#10b981', dash: '6,3', marker: 'arr-green'  },
+  'worker':     { label: 'Worker Msg',   color: '#f59e0b', dash: '8,4', marker: 'arr-amber'  },
+  'dependency': { label: 'Dependency',   color: '#334155', dash: '3,4', marker: 'arr-gray'   },
+};
+
+// Nodes: positions on a 1280 × 900 logical canvas
+const NODES = [
+  // ── Row 1: Frontend Pages (y=40) ─────────────────────────────────────────
+  { id:'pages',        layer:'frontend',
+    label:'App Router Pages',   sub:'src/app/',
+    x:40,  y:40, w:160, h:52,
+    detail:'Route groups: (auth) signin/signup/password-reset, (marketing) public pages, dashboard/simulator/[planId] main UI, dashboard/insights AI analysis, dashboard/compare multi-plan, settings. Protected via middleware.' },
+  { id:'auth-client',  layer:'frontend',
+    label:'Auth Client',        sub:'src/lib/auth-client.ts',
+    x:240, y:40, w:155, h:52,
+    detail:'Better-Auth client. Provides useSession(), signIn.social("google"), signOut(). JWT sessions checked client-side. Rate limiting on sensitive ops.' },
+
+  // ── Row 1b: Components & State (y=40, right side) ────────────────────────
+  { id:'components',   layer:'components',
+    label:'Components',         sub:'src/components/',
+    x:450, y:40, w:145, h:52,
+    detail:'ui/ reusable primitives (buttons, inputs, cards), layout/ page structure (Sidebar, Navbar, MainArea with optional secondary column), catalyst/ design system, providers/ React context.' },
+  { id:'hooks',        layer:'components',
+    label:'Custom Hooks (~25)',  sub:'src/hooks/',
+    x:640, y:40, w:155, h:52,
+    detail:'use-convex-data.ts wraps all Convex queries. use-selected-plan-id.ts global plan state. use-regen-simulation.ts triggers recalc. Desktop/mobile responsive hooks. Form helpers.' },
+  { id:'store',        layer:'components',
+    label:'Zustand Store',       sub:'src/lib/stores/simulator-store.ts',
+    x:845, y:40, w:155, h:52,
+    detail:'results: {selectedPercentile, simulationMode, chartTimeframe}. preferences: {isSidebarOpen, referenceLines}. chat: {selectedConversationId}. insights: {selectedPlanId}. Immer + localStorage persistence + Redux DevTools.' },
+
+  // ── Row 2: Schemas (y=150) ────────────────────────────────────────────────
+  { id:'schemas',      layer:'schemas',
+    label:'Zod Schemas',         sub:'src/lib/schemas/',
+    x:40,  y:150, w:145, h:52,
+    detail:'inputs/ SimulatorInputs form schemas. finances/ asset & liability schemas. tables/ table data schemas. Type inference via z.infer<>. Parallel layer to convex/validators/.' },
+  { id:'rhf',          layer:'schemas',
+    label:'React Hook Form',     sub:'+ @hookform/resolvers/zod',
+    x:230, y:150, w:160, h:52,
+    detail:'Form state management. zodResolver(schema) for instant validation. Form submit triggers useMutation(api.plans.update) via Convex. Also used for inline editors throughout the simulator UI.' },
+  { id:'transformers', layer:'schemas',
+    label:'Convex→Zod Transform', sub:'convex-to-zod-transformers.ts',
+    x:440, y:150, w:175, h:52,
+    detail:'Converts Convex DB documents (Convex types) to Zod-validated frontend types (SimulatorInputs etc.). Bridge between the two validation layers.' },
+
+  // ── Row 3: Calc Engine core (y=265) ───────────────────────────────────────
+  { id:'sim-engine',   layer:'calc',
+    label:'Simulation Engine',   sub:'src/lib/calc/simulation-engine.ts',
+    x:40,  y:265, w:170, h:52,
+    detail:'Main entry point. Takes SimulatorInputs → SimulationResult. Modes: fixed returns (deterministic), stochastic (normal distribution), historical backtest (LCG seeded). Orchestrates all calc modules.' },
+  { id:'portfolio',    layer:'calc',
+    label:'Portfolio / Accounts', sub:'portfolio.ts (40KB), account.ts',
+    x:260, y:265, w:165, h:52,
+    detail:'portfolio.ts: portfolio value tracking, rebalancing across account types. account.ts: individual account transactions (401k, IRA, Roth IRA, taxable brokerage, HSA, etc.).' },
+  { id:'tax-calc',     layer:'calc',
+    label:'Taxes · Income · Expenses', sub:'taxes.ts, incomes.ts, expenses.ts',
+    x:475, y:265, w:185, h:52,
+    detail:'taxes.ts (22KB): income tax brackets, capital gains rates, Social Security taxation, standard deduction. incomes.ts: income processing with inflation. expenses.ts: expense tracking with inflation adjustments.' },
+  { id:'debts',        layer:'calc',
+    label:'Debts · Physical Assets', sub:'debts.ts, physical-assets.ts',
+    x:710, y:265, w:170, h:52,
+    detail:'debts.ts (10KB): debt amortization, payoff scheduling. physical-assets.ts (18KB): real estate, vehicles and other physical asset appreciation/depreciation tracking.' },
+
+  // ── Row 3b: Calc Engine sub-modules (y=365) ───────────────────────────────
+  { id:'returns',      layer:'calc',
+    label:'Returns Providers',   sub:'returns-providers/',
+    x:40,  y:365, w:165, h:52,
+    detail:'Interface: returns-provider.ts. fixed-returns-provider.ts (deterministic). stochastic-returns-provider.ts (normal dist). lcg-historical-backtest-returns-provider.ts uses seeded LCG + historical-data/ CSVs.' },
+  { id:'extractors',   layer:'calc',
+    label:'Data Extractors',     sub:'data-extractors/',
+    x:255, y:365, w:160, h:52,
+    detail:'chart-data-extractor.ts (22KB): time-series for Recharts. table-data-extractor.ts (28KB): year-by-year breakdown. key-metrics-extractor.ts: success rate, bankruptcy detection. simulation-data-extractor.ts (23KB).' },
+  { id:'analysis',     layer:'calc',
+    label:'Multi-Sim Analyzer',  sub:'analysis/multi-simulation-analyzer.ts',
+    x:465, y:365, w:170, h:52,
+    detail:'Aggregates results across all Monte Carlo runs. Computes percentile bands (5th, 25th, 50th, 75th, 95th) for chart display. Used when running 100–1000 simulation iterations.' },
+
+  // ── Row 4: Web Workers (y=475) ────────────────────────────────────────────
+  { id:'sim-worker',   layer:'workers',
+    label:'Simulation Worker',   sub:'src/lib/workers/simulation.worker.ts',
+    x:40,  y:475, w:170, h:52,
+    detail:'Offloads heavy Monte Carlo loops to a background thread. Comlink used for type-safe cross-thread API. Receives SimulatorInputs, runs N iterations of simulation-engine.ts, returns merged SimulationResult.' },
+  { id:'merge-worker', layer:'workers',
+    label:'Merge Worker',        sub:'src/lib/workers/merge.worker.ts',
+    x:260, y:475, w:150, h:52,
+    detail:'Merges partial results from parallel simulation runs in the background. Works in tandem with Simulation Worker. Both use Comlink for clean async/await interface.' },
+
+  // ── Row 5: Convex Backend (y=590) ─────────────────────────────────────────
+  { id:'cx-plans',     layer:'convex',
+    label:'Plans & Finances',    sub:'convex/plans.ts, finances.ts',
+    x:40,  y:590, w:150, h:52,
+    detail:'plans.ts: CRUD for financial plans. Stores timeline, incomes, expenses, accounts, market assumptions (stock/bond/inflation), tax settings, simulation settings, privacy settings. finances.ts: user assets & liabilities reusable across plans.' },
+  { id:'cx-chat',      layer:'convex',
+    label:'Conversations & Messages', sub:'convex/conversations.ts, messages.ts',
+    x:240, y:590, w:185, h:52,
+    detail:'conversations.ts: AI chat sessions per plan, system prompts, metadata. messages.ts (6.5KB): messages with author (user/assistant/system), token tracking (input/output/total). Streaming from Azure OpenAI.' },
+  { id:'cx-insights',  layer:'convex',
+    label:'Insights',            sub:'convex/insights.ts',
+    x:475, y:590, w:120, h:52,
+    detail:'AI-generated financial analysis per plan. Stores token usage and processing time. Supports markdown export. Indexed by planId_and_updatedAt. Uses convex/use_openai.ts internally.' },
+  { id:'cx-auth',      layer:'convex',
+    label:'Convex Auth',         sub:'convex/auth.ts, betterAuth/',
+    x:648, y:590, w:148, h:52,
+    detail:'convex/auth.ts: user lookup queries/mutations for Better-Auth. betterAuth/ folder: Better-Auth ↔ Convex adapter. Role-based access control. Stripe webhook handling for subscription events.' },
+  { id:'cx-validators',layer:'convex',
+    label:'Validators',          sub:'convex/validators/',
+    x:848, y:590, w:125, h:52,
+    detail:'Runtime Convex validators that mirror Zod schemas. Applied before all DB writes. Ensures data integrity at the backend independently of frontend validation.' },
+  { id:'cx-entities',  layer:'convex',
+    label:'Entity Mutations',    sub:'account.ts, debt.ts, income.ts, expense.ts…',
+    x:1025,y:590, w:175, h:52,
+    detail:'Domain entity files: account.ts, debt.ts, income.ts, expense.ts, contribution_rule.ts. Each handles CRUD for its type. Also: crons.ts (scheduled tasks), migrations.ts (schema migrations), onboarding.ts.' },
+
+  // ── Row 6: External Services (y=700) ─────────────────────────────────────
+  { id:'azure',        layer:'external',
+    label:'Azure OpenAI',        sub:'@azure/openai',
+    x:40,  y:700, w:140, h:52,
+    detail:'AI backbone for chat and insights. Streaming responses via Azure OpenAI SDK in convex/use_openai.ts. Powers multi-turn financial planning conversations and automated insight generation.' },
+  { id:'stripe',       layer:'external',
+    label:'Stripe',              sub:'Payments & subscriptions',
+    x:230, y:700, w:135, h:52,
+    detail:'Subscription tiers control plan limits and features. Webhooks processed in Convex for subscription events (created, updated, cancelled). Checkout via Stripe-hosted pages.' },
+  { id:'resend',       layer:'external',
+    label:'Resend',              sub:'Transactional email',
+    x:415, y:700, w:125, h:52,
+    detail:'Email provider for: password reset, email change confirmation, welcome emails. Triggered from Better-Auth server flows in src/lib/auth-server.ts.' },
+  { id:'google',       layer:'external',
+    label:'Google OAuth',        sub:'Social sign-in',
+    x:590, y:700, w:130, h:52,
+    detail:'OAuth 2.0 provider for one-click sign-in. Integrated via Better-Auth. Handles user identity on first login. Session stored as JWT.' },
+  { id:'auth-server',  layer:'external',
+    label:'Better-Auth Server',  sub:'src/lib/auth-server.ts',
+    x:775, y:700, w:155, h:52,
+    detail:'Server-side Better-Auth config. Rate limiting on password reset and email change. Orchestrates Google OAuth, Resend, Stripe and Convex auth. API route: src/app/api/auth/[...all]/route.ts.' },
+
+  // ── Row 7: Database (y=810) ───────────────────────────────────────────────
+  { id:'db',           layer:'db',
+    label:'Convex Database',     sub:'plans · finances · conversations · messages · insights',
+    x:280, y:810, w:310, h:52,
+    detail:'Serverless real-time document DB. Schema in convex/schema.ts. Indexes: plans/finances by_userId, conversations/insights by_planId_and_updatedAt, messages by_conversationId & by_userId. Real-time sync via Convex React hooks.' },
+];
+
+const CONNECTIONS = [
+  // Pages ↔ components/hooks
+  { from:'pages',       to:'components',  type:'dependency', label:'' },
+  { from:'pages',       to:'hooks',       type:'dependency', label:'' },
+  { from:'hooks',       to:'store',       type:'data-flow',  label:'read/write' },
+  { from:'pages',       to:'auth-client', type:'dependency', label:'' },
+
+  // Forms → validation → sim
+  { from:'components',  to:'rhf',         type:'dependency', label:'' },
+  { from:'schemas',     to:'rhf',         type:'dependency', label:'zodResolver' },
+  { from:'transformers',to:'schemas',     type:'dependency', label:'' },
+  { from:'rhf',         to:'sim-engine',  type:'data-flow',  label:'SimulatorInputs' },
+
+  // Calc engine internals
+  { from:'sim-engine',  to:'portfolio',   type:'dependency', label:'' },
+  { from:'sim-engine',  to:'tax-calc',    type:'dependency', label:'' },
+  { from:'sim-engine',  to:'debts',       type:'dependency', label:'' },
+  { from:'sim-engine',  to:'returns',     type:'dependency', label:'' },
+  { from:'sim-engine',  to:'extractors',  type:'data-flow',  label:'SimulationResult' },
+  { from:'analysis',    to:'extractors',  type:'dependency', label:'' },
+  { from:'extractors',  to:'pages',       type:'data-flow',  label:'chart/table data' },
+
+  // Web Workers
+  { from:'sim-engine',  to:'sim-worker',  type:'worker',     label:'postMessage' },
+  { from:'sim-worker',  to:'merge-worker',type:'worker',     label:'merge runs' },
+
+  // Convex mutations from UI
+  { from:'hooks',       to:'cx-plans',    type:'mutation',   label:'CRUD' },
+  { from:'hooks',       to:'cx-chat',     type:'mutation',   label:'messages' },
+  { from:'hooks',       to:'cx-entities', type:'mutation',   label:'entities' },
+
+  // Validators guard writes
+  { from:'cx-validators',to:'cx-plans',   type:'dependency', label:'validates' },
+  { from:'cx-validators',to:'cx-chat',    type:'dependency', label:'validates' },
+
+  // Convex → DB
+  { from:'cx-plans',    to:'db',          type:'mutation',   label:'' },
+  { from:'cx-chat',     to:'db',          type:'mutation',   label:'' },
+  { from:'cx-insights', to:'db',          type:'mutation',   label:'' },
+  { from:'cx-auth',     to:'db',          type:'mutation',   label:'' },
+  { from:'cx-entities', to:'db',          type:'mutation',   label:'' },
+
+  // Transformers reads from DB shape
+  { from:'db',          to:'transformers',type:'data-flow',  label:'Convex doc' },
+
+  // AI
+  { from:'cx-chat',     to:'azure',       type:'api-call',   label:'streaming' },
+  { from:'cx-insights', to:'azure',       type:'api-call',   label:'analysis' },
+
+  // Auth flow
+  { from:'auth-client', to:'auth-server', type:'api-call',   label:'JWT session' },
+  { from:'auth-server', to:'google',      type:'api-call',   label:'OAuth' },
+  { from:'auth-server', to:'cx-auth',     type:'data-flow',  label:'user sync' },
+  { from:'auth-server', to:'resend',      type:'api-call',   label:'email' },
+
+  // Payments
+  { from:'cx-auth',     to:'stripe',      type:'api-call',   label:'webhooks' },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+
+const state = {
+  layers:   Object.fromEntries(Object.keys(LAYERS).map(k => [k, true])),
+  flows:    Object.fromEntries(Object.keys(FLOW_TYPES).map(k => [k, true])),
+  comments: [],
+  transform: { x: 20, y: 20, scale: 0.78 },
+};
+
+let activeNodeId = null;
+const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PRESETS
+// ─────────────────────────────────────────────────────────────────────────────
+
+const PRESETS = {
+  full: {
+    layers: Object.fromEntries(Object.keys(LAYERS).map(k => [k, true])),
+    flows:  Object.fromEntries(Object.keys(FLOW_TYPES).map(k => [k, true])),
+  },
+  frontend: {
+    layers: { frontend:true, components:true, schemas:true, calc:false, workers:false, convex:false, external:false, db:false },
+    flows:  { 'data-flow':true, mutation:false, 'api-call':false, worker:false, dependency:true },
+  },
+  simulation: {
+    layers: { frontend:false, components:false, schemas:true, calc:true, workers:true, convex:false, external:false, db:false },
+    flows:  { 'data-flow':true, mutation:false, 'api-call':false, worker:true, dependency:true },
+  },
+  ai: {
+    layers: { frontend:true, components:false, schemas:false, calc:false, workers:false, convex:true, external:true, db:true },
+    flows:  { 'data-flow':false, mutation:true, 'api-call':true, worker:false, dependency:false },
+  },
+  auth: {
+    layers: { frontend:true, components:false, schemas:false, calc:false, workers:false, convex:true, external:true, db:true },
+    flows:  { 'data-flow':true, mutation:true, 'api-call':true, worker:false, dependency:false },
+  },
+};
+
+function applyPreset(name, btn) {
+  const p = PRESETS[name];
+  if (!p) return;
+  state.layers = { ...p.layers };
+  state.flows  = { ...p.flows  };
+  buildControls();
+  renderAll();
+  updatePrompt();
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONTROLS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function buildControls() {
+  document.getElementById('layer-controls').innerHTML =
+    Object.entries(LAYERS).map(([k, v]) => `
+      <label class="layer-item">
+        <input type="checkbox" ${state.layers[k]?'checked':''} onchange="toggleLayer('${k}',this.checked)">
+        <span class="layer-dot" style="background:${v.border}"></span>
+        <span class="layer-label">${v.label}</span>
+      </label>`).join('');
+
+  document.getElementById('flow-controls').innerHTML =
+    Object.entries(FLOW_TYPES).map(([k, v]) => {
+      const lineStyle = v.dash
+        ? `border:none;border-top:2px dashed ${v.color};background:transparent;height:0`
+        : `background:${v.color};height:2px;border:none`;
+      return `
+        <label class="flow-item">
+          <input type="checkbox" ${state.flows[k]?'checked':''} onchange="toggleFlow('${k}',this.checked)">
+          <span class="flow-line" style="${lineStyle}"></span>
+          <span class="flow-label">${v.label}</span>
+        </label>`;
+    }).join('');
+}
+
+function toggleLayer(key, val) {
+  state.layers[key] = val;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  renderAll();
+  updatePrompt();
+}
+
+function toggleFlow(key, val) {
+  state.flows[key] = val;
+  renderAll();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MINILEGEND
+// ─────────────────────────────────────────────────────────────────────────────
+
+function buildLegend() {
+  document.getElementById('minilegend').innerHTML =
+    Object.entries(LAYERS).map(([k, v]) => `
+      <div><span class="minilegend-dot" style="background:${v.border}"></span>${v.label}</div>`
+    ).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────────────────────────────────────
+
+const svg = document.getElementById('diagram');
+const canvasGroup = document.getElementById('canvas-group');
+
+function renderAll() {
+  canvasGroup.innerHTML = '';
+  const visibleIds = new Set(NODES.filter(n => state.layers[n.layer]).map(n => n.id));
+
+  // ── Connections (drawn first, behind nodes) ──────────────────────────────
+  CONNECTIONS.forEach(conn => {
+    if (!state.flows[conn.type]) return;
+    if (!visibleIds.has(conn.from) || !visibleIds.has(conn.to)) return;
+    const fn = nodeMap[conn.from], tn = nodeMap[conn.to];
+    if (!fn || !tn) return;
+
+    const ft = FLOW_TYPES[conn.type];
+    const color = ft.color;
+
+    // Decide connection path style
+    const sameRow = Math.abs((fn.y + fn.h/2) - (tn.y + tn.h/2)) < 60;
+    let d;
+    if (sameRow) {
+      // Horizontal bezier: exit right of from, enter left of to
+      const x1 = fn.x + fn.w, y1 = fn.y + fn.h/2;
+      const x2 = tn.x,        y2 = tn.y + tn.h/2;
+      const mx = (x1 + x2) / 2;
+      d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+    } else if (fn.y < tn.y) {
+      // Downward: exit bottom-center, enter top-center
+      const x1 = fn.x + fn.w/2, y1 = fn.y + fn.h;
+      const x2 = tn.x + tn.w/2, y2 = tn.y;
+      const cy = (y1 + y2) / 2;
+      d = `M${x1},${y1} C${x1},${cy} ${x2},${cy} ${x2},${y2}`;
+    } else {
+      // Upward: exit top, enter bottom
+      const x1 = fn.x + fn.w/2, y1 = fn.y;
+      const x2 = tn.x + tn.w/2, y2 = tn.y + tn.h;
+      const cy = (y1 + y2) / 2;
+      d = `M${x1},${y1} C${x1},${cy} ${x2},${cy} ${x2},${y2}`;
+    }
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('opacity', '0.55');
+    if (ft.dash) path.setAttribute('stroke-dasharray', ft.dash);
+    path.setAttribute('marker-end', `url(#${ft.marker})`);
+    canvasGroup.appendChild(path);
+
+    // Connection label
+    if (conn.label) {
+      const mx = sameRow
+        ? (fn.x + fn.w + tn.x) / 2
+        : (fn.x + fn.w/2 + tn.x + tn.w/2) / 2;
+      const my = sameRow
+        ? fn.y + fn.h/2 - 6
+        : (fn.y + fn.h + tn.y) / 2;
+      const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', mx);
+      text.setAttribute('y', my);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('fill', color);
+      text.setAttribute('font-size', '9');
+      text.setAttribute('font-family', 'monospace');
+      text.setAttribute('opacity', '0.8');
+      text.textContent = conn.label;
+      canvasGroup.appendChild(text);
+    }
+  });
+
+  // ── Nodes ─────────────────────────────────────────────────────────────────
+  NODES.forEach(node => {
+    if (!visibleIds.has(node.id)) return;
+    const layer = LAYERS[node.layer];
+    const hasComment = state.comments.some(c => c.target === node.id);
+
+    const grp = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    grp.setAttribute('cursor', 'pointer');
+    grp.addEventListener('click', e => { e.stopPropagation(); openModal(node.id); });
+
+    // Shadow
+    const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    shadow.setAttribute('x', node.x + 2); shadow.setAttribute('y', node.y + 3);
+    shadow.setAttribute('width', node.w); shadow.setAttribute('height', node.h);
+    shadow.setAttribute('rx', '8'); shadow.setAttribute('fill', 'rgba(0,0,0,0.35)');
+    grp.appendChild(shadow);
+
+    // Background
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', node.x); rect.setAttribute('y', node.y);
+    rect.setAttribute('width', node.w); rect.setAttribute('height', node.h);
+    rect.setAttribute('rx', '8');
+    rect.setAttribute('fill', layer.color);
+    rect.setAttribute('stroke', hasComment ? '#facc15' : layer.border);
+    rect.setAttribute('stroke-width', hasComment ? '2.5' : '1.5');
+    grp.appendChild(rect);
+
+    // Hover highlight (invisible rect that shows on hover)
+    const hover = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    hover.setAttribute('x', node.x); hover.setAttribute('y', node.y);
+    hover.setAttribute('width', node.w); hover.setAttribute('height', node.h);
+    hover.setAttribute('rx', '8'); hover.setAttribute('fill', 'white');
+    hover.setAttribute('opacity', '0');
+    hover.style.transition = 'opacity 0.1s';
+    grp.addEventListener('mouseenter', () => hover.setAttribute('opacity', '0.06'));
+    grp.addEventListener('mouseleave', () => hover.setAttribute('opacity', '0'));
+    grp.appendChild(hover);
+
+    // Label
+    const maxLabelChars = Math.floor(node.w / 7);
+    const labelText = node.label.length > maxLabelChars
+      ? node.label.slice(0, maxLabelChars - 1) + '…'
+      : node.label;
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', node.x + node.w / 2);
+    label.setAttribute('y', node.y + node.h / 2 - 5);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', layer.text);
+    label.setAttribute('font-size', '11.5');
+    label.setAttribute('font-weight', '600');
+    label.setAttribute('font-family', 'system-ui, -apple-system');
+    label.setAttribute('pointer-events', 'none');
+    label.textContent = labelText;
+    grp.appendChild(label);
+
+    // Subtitle
+    const maxSubChars = Math.floor(node.w / 5.8);
+    const subText = node.sub.length > maxSubChars
+      ? node.sub.slice(0, maxSubChars - 1) + '…'
+      : node.sub;
+    const sub = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    sub.setAttribute('x', node.x + node.w / 2);
+    sub.setAttribute('y', node.y + node.h / 2 + 11);
+    sub.setAttribute('text-anchor', 'middle');
+    sub.setAttribute('fill', layer.text);
+    sub.setAttribute('font-size', '8.5');
+    sub.setAttribute('opacity', '0.5');
+    sub.setAttribute('font-family', 'SF Mono, Fira Code, monospace');
+    sub.setAttribute('pointer-events', 'none');
+    sub.textContent = subText;
+    grp.appendChild(sub);
+
+    // Comment badge
+    if (hasComment) {
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', node.x + node.w - 9);
+      dot.setAttribute('cy', node.y + 9);
+      dot.setAttribute('r', '5');
+      dot.setAttribute('fill', '#facc15');
+      dot.setAttribute('pointer-events', 'none');
+      grp.appendChild(dot);
+    }
+
+    canvasGroup.appendChild(grp);
+  });
+
+  applyTransform();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAN & ZOOM
+// ─────────────────────────────────────────────────────────────────────────────
+
+let isPanning = false, panStart = { x: 0, y: 0 };
+
+svg.addEventListener('mousedown', e => {
+  if (e.target.closest('g[cursor]')) return;
+  isPanning = true;
+  panStart = { x: e.clientX - state.transform.x, y: e.clientY - state.transform.y };
+  svg.style.cursor = 'grabbing';
+});
+window.addEventListener('mousemove', e => {
+  if (!isPanning) return;
+  state.transform.x = e.clientX - panStart.x;
+  state.transform.y = e.clientY - panStart.y;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { isPanning = false; svg.style.cursor = 'grab'; });
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY > 0 ? 0.9 : 1.11;
+  const r = svg.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  state.transform.x = mx - (mx - state.transform.x) * factor;
+  state.transform.y = my - (my - state.transform.y) * factor;
+  state.transform.scale = Math.max(0.2, Math.min(3, state.transform.scale * factor));
+  applyTransform();
+}, { passive: false });
+
+function doZoom(factor) {
+  const r = svg.getBoundingClientRect();
+  const cx = r.width / 2, cy = r.height / 2;
+  state.transform.x = cx - (cx - state.transform.x) * factor;
+  state.transform.y = cy - (cy - state.transform.y) * factor;
+  state.transform.scale = Math.max(0.2, Math.min(3, state.transform.scale * factor));
+  applyTransform();
+}
+
+function resetView() {
+  const r = svg.getBoundingClientRect();
+  state.transform = { x: r.width * 0.01, y: 20, scale: 0.78 };
+  applyTransform();
+}
+
+function applyTransform() {
+  canvasGroup.setAttribute(
+    'transform',
+    `translate(${state.transform.x},${state.transform.y}) scale(${state.transform.scale})`
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL
+// ─────────────────────────────────────────────────────────────────────────────
+
+function openModal(nodeId) {
+  const node = nodeMap[nodeId];
+  if (!node) return;
+  activeNodeId = nodeId;
+  const layer = LAYERS[node.layer];
+  document.getElementById('modal-icon').style.background = layer.color;
+  document.getElementById('modal-icon').style.border = `1.5px solid ${layer.border}`;
+  document.getElementById('modal-icon').textContent = {
+    frontend:'🖥', components:'🧩', schemas:'✅', calc:'⚙️', workers:'🔧', convex:'☁️', external:'🔗', db:'🗄️'
+  }[node.layer] || '•';
+  document.getElementById('modal-title').textContent = node.label;
+  document.getElementById('modal-sub').textContent = node.sub;
+  document.getElementById('modal-detail').textContent = node.detail || '';
+  const existing = state.comments.find(c => c.target === nodeId);
+  document.getElementById('modal-input').value = existing ? existing.text : '';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('modal-input').focus(), 60);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  activeNodeId = null;
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function saveComment() {
+  const text = document.getElementById('modal-input').value.trim();
+  if (!text) { closeModal(); return; }
+  const node = nodeMap[activeNodeId];
+  state.comments = state.comments.filter(c => c.target !== activeNodeId);
+  state.comments.push({ id: Date.now(), target: activeNodeId, label: node.label, sub: node.sub, text });
+  closeModal();
+  renderComments();
+  renderAll();
+  updatePrompt();
+}
+
+document.getElementById('modal-input').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') saveComment();
+  if (e.key === 'Escape') closeModal();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMMENTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderComments() {
+  const list = document.getElementById('comment-list');
+  document.getElementById('comment-count').textContent = state.comments.length;
+  if (!state.comments.length) {
+    list.innerHTML = '<div class="empty-hint">Click a node to add feedback</div>';
+    return;
+  }
+  list.innerHTML = state.comments.map(c => `
+    <div class="comment-item">
+      <button class="delete-btn" onclick="deleteComment(${c.id})" title="Remove">✕</button>
+      <div class="comment-node">${c.label}</div>
+      <div class="comment-text">${c.text.length > 90 ? c.text.slice(0, 88) + '…' : c.text}</div>
+    </div>`).join('');
+}
+
+function deleteComment(id) {
+  state.comments = state.comments.filter(c => c.id !== id);
+  renderComments();
+  renderAll();
+  updatePrompt();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROMPT
+// ─────────────────────────────────────────────────────────────────────────────
+
+function updatePrompt() {
+  const visible = Object.entries(state.layers).filter(([,v])=>v).map(([k])=>LAYERS[k].label);
+  const all = Object.keys(LAYERS).length;
+
+  let prompt = `This is the Ignidash codebase architecture`;
+  if (visible.length < all) {
+    prompt += `, showing: ${visible.join(', ')}`;
+  }
+  prompt += `. Ignidash is a FIRE retirement planning app built with Next.js 16, React 19, Convex (serverless backend), Zustand, Zod, Recharts, Better-Auth, Stripe, and Azure OpenAI.`;
+
+  if (state.comments.length) {
+    prompt += `\n\nFeedback on specific components:\n`;
+    state.comments.forEach(c => {
+      prompt += `\n**${c.label}** (${c.sub}):\n${c.text}\n`;
+    });
+  } else {
+    prompt += `\n\nClick nodes on the map to add questions or feedback, then copy the prompt.`;
+  }
+
+  document.getElementById('prompt-out').value = prompt;
+}
+
+function copyPrompt() {
+  navigator.clipboard.writeText(document.getElementById('prompt-out').value).catch(() => {
+    const ta = document.getElementById('prompt-out');
+    ta.select(); document.execCommand('copy');
+  });
+  const btn = document.getElementById('copy-btn');
+  btn.textContent = 'Copied!';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = 'Copy Prompt'; btn.classList.remove('copied'); }, 2000);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────────
+
+buildControls();
+buildLegend();
+renderAll();
+updatePrompt();
+
+// Center diagram after layout paint
+requestAnimationFrame(() => {
+  resetView();
+  renderAll();
+});
+</script>
+</body>
+</html>
